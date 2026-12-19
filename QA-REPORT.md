@@ -15,6 +15,12 @@
 
 The scenario begins on December 18, 2026. The six clients yield five active projects, one blocked, one at risk, two on track and one unassessed. Two tasks are overdue and three launches fall in the inclusive seven-day window. Five attention entries can refer to fewer than five projects. Northstar is already launched.
 
+## Deployment verification
+
+GitHub Pages [deployed successfully](https://github.com/JZahm/implementation-command-center/actions/runs/50421082984) from [release 9622a72](https://github.com/JZahm/implementation-command-center/commit/9622a72806e895b6c1210204b34e6fb71aaae5ae). A clean Git archive, offline npm ci and rebuild reproduced the published directory byte for byte, excluding the Pages marker. Direct HTTPS requests for the HTML, JavaScript and CSS matched the tested files. The HTML SHA-256 digest was `41f015787a2db7960c721ecb7ba7c1fc1b69dc1ec478f79a6f7da8b67dbf1b29`.
+
+**Live regression results** — 54 passed, 0 failed, 0 skipped in 17.4 seconds. All 18 web scenarios passed in each engine. The local-file scenario is excluded from live mode. Browser versions were Google Chrome 159.0.8154.112, Playwright Firefox 162.0.1 and Playwright WebKit 27.2.
+
 ## Acceptance matrix
 
 Each verdict covers the stated observations. Domain checks exercise invalid combinations that the interface prevents users from selecting.
