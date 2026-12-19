@@ -14,5 +14,11 @@ export function load() {
 }
 export function save(s: Store) {
   validate(s);
-  localStorage.setItem(key, JSON.stringify(s));
+  try {
+    localStorage.setItem(key, JSON.stringify(s));
+  } catch {
+    throw Error(
+      "Changes were not saved. Check browser storage permissions and available space, then try again.",
+    );
+  }
 }

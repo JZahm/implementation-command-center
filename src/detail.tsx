@@ -142,7 +142,7 @@ export function Detail({
           action={
             active && (
               <button
-                disabled={!p.tasks.length}
+                disabled={!p.tasks.some((x) => !done(x))}
                 onClick={() => edit({ kind: "blocker" })}
               >
                 Add blocker
@@ -280,7 +280,18 @@ export function Detail({
                                   </button>
                                 </>
                               )}
-                              <button onClick={() => T("Blockers")}>
+                              <button
+                                onClick={() => {
+                                  T("Blockers");
+                                  requestAnimationFrame(() =>
+                                    document
+                                      .querySelector<HTMLElement>(
+                                        '.tabs [aria-pressed="true"]',
+                                      )
+                                      ?.focus(),
+                                  );
+                                }}
+                              >
                                 View blockers
                               </button>
                             </div>

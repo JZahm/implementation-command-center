@@ -39,10 +39,22 @@ export function Editor({
     (el.querySelector("input,textarea,select") as HTMLElement)?.focus();
     return () => {
       el.close();
-      old?.focus();
+      if (old?.isConnected && old !== document.body) old.focus();
+      else
+        (
+          document.querySelector<HTMLElement>('.tabs [aria-pressed="true"]') ??
+          document.querySelector<HTMLElement>("main h1")
+        )?.focus();
     };
   }, []);
   const { kind: k, t, b } = e;
+  const available = p?.tasks.filter((x) => !done(x)) ?? [];
+  function taskLabel(x: Task) {
+    const ts = p!.tasks;
+    return ts.some((other) => other.id !== x.id && other.title === x.title)
+      ? x.title + " (task " + (ts.indexOf(x) + 1) + ")"
+      : x.title;
+  }
   const title = {
     reset: "Reset demo",
     date: "Scenario date",
@@ -140,6 +152,19 @@ export function Editor({
         event.before = old ? show(old) : "";
         event.after = show(now);
       }
+      for (const name of ["client", "name", "title", "next"]) {
+        if (f.has(name) && !v(name))
+          throw Error(
+            "Enter a " +
+              {
+                client: "client name",
+                name: "project name",
+                title: "title",
+                next: "next action",
+              }[name] +
+              " before saving.",
+          );
+      }
       if (k === "project") {
         const x: Project = {
           ...(project || {
@@ -212,7 +237,7 @@ export function Editor({
           Milestone: steps.find((m) => m.id === a.mid)!.name,
           Due: a.due,
           Required: String(a.required),
-          Prerequisites: a.deps.map((id) => task(project, id).title).join(", "),
+          Prerequisites: a.deps.map((id) => taskLabel(task(p!, id))).join(", "),
         });
         diff(t && show(t), show(x));
         event.task = x.id;
@@ -231,7 +256,7 @@ export function Editor({
         };
         const show = (a: Issue) => ({
           Issue: a.title,
-          Task: task(project, a.task).title,
+          Task: taskLabel(task(p!, a.task)),
           Owner: owner(a.owner),
           Severity: a.severity,
           Next: a.next,
@@ -351,7 +376,7 @@ export function Editor({
                       value={x.id}
                       defaultChecked={t?.deps.includes(x.id)}
                     />
-                    {x.title}
+                    {taskLabel(x)}
                   </label>
                 ))}
               {p!.tasks.length <= Number(!!t) && "No other tasks yet"}
@@ -364,8 +389,8 @@ export function Editor({
               "Affected task",
               "task",
               b?.task || t?.id,
-              p!.tasks.map((x) => x.title),
-              p!.tasks.map((x) => x.id),
+              available.map(taskLabel),
+              available.map((x) => x.id),
             )}
             {select("Severity", "severity", b?.severity || "Medium", levels)}
             {person}

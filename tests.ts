@@ -137,3 +137,99 @@ test("AC03,15 restore", () => {
     assert.throws(() => validate(a));
   }
 });
+test("AC06 deep chain, shared prerequisites, cycle and capacity", () => {
+  const { c, s } = setup();
+  c.issues = [];
+  c.tasks = Array.from({ length: 100 }, (_, i) => ({
+    ...c.tasks[0],
+    id: "node" + i,
+    status: "Not started",
+    deps: i > 1 ? ["node" + (i - 1), "node0"] : i ? ["node0"] : [],
+  }));
+  validate(s);
+  c.tasks[0].deps = ["node99"];
+  assert.throws(() => validate(s), /Circular/);
+  c.tasks[0].deps = [];
+  c.tasks.push({ ...c.tasks[0], id: "extra" });
+  assert.throws(() => validate(s), /100/);
+});
+test("AC04–07 parallel prerequisites and multiple issues", () => {
+  const { p, s, t, d } = setup();
+  const other = p.tasks[3],
+    result = p.tasks[4];
+  other.deps = [];
+  result.deps = [t.id, other.id];
+  p.issues.push({ ...p.issues[0], id: "second", severity: "Low" });
+  p.issues[0].resolution = "received";
+  t.status = "Complete";
+  assert.throws(() => validate(s));
+  p.issues[1].resolution = "verified";
+  validate(s);
+  result.status = "Complete";
+  assert.throws(() => validate(s), /Validate route/);
+  other.status = "Complete";
+  validate(s);
+  assert(assess(p, d).ready);
+  assert.equal(assess(p, d).percent, 83);
+  assert.equal(queue([p], d).length, 0);
+});
+test("AC08 timezone-independent seven calendar days", () => {
+  assert.equal(week("2011-12-23"), "2011-12-30");
+  assert.equal(week("2026-03-06"), "2026-03-13");
+  assert.equal(week("2026-10-30"), "2026-11-06");
+  assert.equal(week("9999-12-29"), "9999-12-31");
+});
+test("AC08–10 launch boundaries and phase", () => {
+  const { b, c, h, d, m } = setup();
+  c.launch = date("26");
+  assert.equal(assess(c, d).health, "On track");
+  c.launch = date("25");
+  assert.equal(assess(c, d).health, "At risk");
+  c.launch = d;
+  assert(assess(c, d).soon);
+  h.launch = date("17");
+  assert.equal(assess(h, d).health, "At risk");
+  assert(assess(h, d).ready);
+  b.launch = date("17");
+  assert.equal(assess(b, d).health, "At risk");
+  assert(!assess(b, d).ready);
+  m.tasks[3].due = d;
+  assert(!overdue(m.tasks[3], d));
+  m.tasks[3].due = date("17");
+  m.tasks[4].due = d;
+  assert.equal(assess(m, d).health, "Blocked");
+  m.tasks[4].due = date("19");
+  assert.equal(assess(m, d).health, "At risk");
+  assert.equal(assess(m, d).phase, "Validation");
+});
+test("AC09–11 next action prioritizes outstanding launch gate", () => {
+  const { b, p, d } = setup();
+  b.tasks[0].status = "Complete";
+  b.tasks[0].required = true;
+  b.issues = [
+    { ...p.issues[0], task: b.tasks[4].id, next: "Obtain clearance" },
+  ];
+  assert.equal(assess(b, d).phase, "Launch review");
+  assert.equal(assess(b, d).next, "Obtain clearance");
+  b.issues[0].severity = "Low";
+  assert(assess(b, d).ready);
+});
+test("AC12,15 restore cannot lose follow-up metadata", () => {
+  const { s } = setup();
+  delete s.events[0].follow;
+  assert.throws(() => restore(JSON.stringify(s)));
+});
+test("AC15 corrupt snapshots and limits", () => {
+  for (const mutate of [
+    (s: ReturnType<typeof fixture>) => (s.events[0].follow!.escalation = true),
+    (s: ReturnType<typeof fixture>) => (s.events[0].follow!.sequence = 99),
+    (s: ReturnType<typeof fixture>) => (s.projects[0].issues[0].task = "p13"),
+    (s: ReturnType<typeof fixture>) => (s.projects[0].id = "p1"),
+    (s: ReturnType<typeof fixture>) =>
+      (s.projects = Array(51).fill(s.projects[0])),
+  ]) {
+    const s = fixture();
+    mutate(s);
+    assert.throws(() => restore(JSON.stringify(s)));
+  }
+});

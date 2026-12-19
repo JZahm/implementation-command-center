@@ -8,20 +8,31 @@ import {
   type Store,
   type EventRow,
 } from "./model";
+// Business dates are Gregorian calendar labels. Never use the device clock
+// or its time zone to roll a date across a month boundary.
+function monthLength(y: number, m: number) {
+  const leap = y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0);
+  return [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
+}
 export function validDate(d: string) {
   if (typeof d !== "string" || !/^\d{4}-\d\d-\d\d$/.test(d) || d < "1000-01-01")
     return false;
   const [y, m, n] = d.split("-").map(Number);
-  return n > 0 && n <= new Date(y, m, 0, 12).getDate() && m >= 1 && m <= 12;
+  return n > 0 && n <= monthLength(y, m) && m >= 1 && m <= 12;
 }
 export function week(d: string) {
-  let [y, m, n] = d.split("-").map(Number),
-    x = new Date(y, m - 1, n + 7, 12);
-  return x.getFullYear() > 9999
+  let [y, m, n] = d.split("-").map(Number);
+  n += 7;
+  if (n > monthLength(y, m)) {
+    n -= monthLength(y, m);
+    if (++m > 12) {
+      y++;
+      m = 1;
+    }
+  }
+  return y > 9999
     ? "9999-12-31"
-    : [x.getFullYear(), x.getMonth() + 1, x.getDate()]
-        .map((i) => String(i).padStart(2, "0"))
-        .join("-");
+    : [y, m, n].map((v) => String(v).padStart(2, "0")).join("-");
 }
 export const done = (t: Task) => t.status === "Complete";
 export const overdue = (t: Task, d: string) => !done(t) && t.due < d;
@@ -78,9 +89,14 @@ export function assess(p: Project, d: string) {
   const open = ts
     .filter((t) => !done(t))
     .sort((a, b) => a.due.localeCompare(b.due));
-  let target = urgent || late || open.find((t) => t.required) || open[0];
+  const gate =
+    high.find((b) => left.some((t) => t.id === b.task)) ??
+    (!left.length ? high[0] : undefined);
+  let target = gate
+    ? task(p, gate.task)
+    : urgent || late || open.find((t) => t.required) || open[0];
   const seen = new Set<string>();
-  while (target && !seen.has(target.id) && unmet(p, target).length) {
+  while (!gate && target && !seen.has(target.id) && unmet(p, target).length) {
     seen.add(target.id);
     target = unmet(p, target)[0];
   }
@@ -98,7 +114,7 @@ export function assess(p: Project, d: string) {
     next: ready
       ? "Confirm launch"
       : target
-        ? blocking(p, target)[0]?.next || target.title
+        ? gate?.next || blocking(p, target)[0]?.next || target.title
         : "Add required tasks",
     target,
   };
@@ -229,9 +245,9 @@ export function validate(s: Store) {
     for (const t of p.tasks)
       if (done(t) && reasons(p, t).length)
         throw Error(
-          "Reopen “" +
+          "Cannot keep “" +
             t.title +
-            "” first. Completion requires clearing " +
+            "” complete. Reopen it or clear these prerequisites and blockers first · " +
             reasons(p, t).join(", "),
         );
     check(
@@ -253,6 +269,10 @@ export function validate(s: Store) {
         typeof e.before === "string" &&
         typeof e.after === "string",
     );
+    check(
+      e.action.startsWith("Simulated follow-up #") === (e.follow !== undefined),
+      "Incomplete follow-up event",
+    );
     if (e.follow !== undefined) {
       const f = e.follow,
         key = JSON.stringify([e.task, f.episode]),
@@ -263,6 +283,7 @@ export function validate(s: Store) {
           f.episode >= 0 &&
           f.episode <= t.episode &&
           f.sequence === n &&
+          e.action === followLabel(n) &&
           f.escalation === (n === 3) &&
           filled(e.after),
       );
@@ -274,6 +295,13 @@ export function validate(s: Store) {
 export const count = (s: Store, t: Task) =>
   s.events.filter((e) => e.task === t.id && e.follow?.episode === t.episode)
     .length;
+function followLabel(sequence: number) {
+  return (
+    "Simulated follow-up #" +
+    sequence +
+    (sequence === 3 ? " · Manager escalation (simulated)" : "")
+  );
+}
 export function follow(
   s: Store,
   t: Task,
@@ -282,10 +310,7 @@ export function follow(
   check(!done(t) && filled(note), "Choose unfinished work and add a note");
   let sequence = count(s, t) + 1;
   return {
-    action:
-      "Simulated follow-up #" +
-      sequence +
-      (sequence === 3 ? " · Manager escalation (simulated)" : ""),
+    action: followLabel(sequence),
     after: note,
     follow: { sequence, episode: t.episode, escalation: sequence === 3 },
   };

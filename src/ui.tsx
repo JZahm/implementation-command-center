@@ -22,12 +22,24 @@ import {
 } from "lucide-react";
 import { people, type Store, type Project, type Task } from "./model";
 import { assess, queue, overdue, task } from "./domain";
-export const fmt = (d: string, year = false) =>
-  new Date(d + "T12:00:00").toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: year ? "numeric" : undefined,
-  });
+const months = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+export function fmt(d: string, year = false) {
+  const [y, m, day] = d.split("-").map(Number);
+  return months[m - 1] + " " + day + (year ? ", " + y : "");
+}
 export const owner = (id: string) => people[Number(id)][0];
 export function Person({ id }: { id: string }) {
   return (
@@ -257,12 +269,10 @@ export function Portfolio({
                 ? ["Archived", "Launched"]
                 : ["On track", "At risk", "Blocked", "Not assessed"],
             )}
-            {filter(
-              "Phase",
-              phase,
-              P,
-              all.map((x) => x.phase),
-            )}
+            {filter("Phase", phase, P, [
+              ...all.map((x) => x.phase),
+              ...(phase ? [phase] : []),
+            ])}
             {filter(
               "Owner",
               who,

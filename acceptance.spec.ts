@@ -6,7 +6,7 @@ const click = (p: Page, name: string | RegExp) =>
   btn(p, name).click({ timeout: 3500 });
 const save = (p: Page) => click(p, "Save changes");
 test.beforeEach(async ({ page: p }) => {
-  await p.goto("/");
+  await p.goto("./");
   await expect(p.getByText("Portfolio overview")).toBeVisible();
 });
 test("filters, date and reset", async ({ page: p }) => {
@@ -97,7 +97,7 @@ test("recovery", async ({ page: p }) => {
 test("mobile and accessibility", async ({ page: p }, info) => {
   if (info.project.name === "chrome") {
     await p.setViewportSize({ width: 1440, height: 900 });
-    await p.screenshot({ path: "/private/tmp/icc.png" });
+    await p.screenshot({ path: info.outputPath("dashboard.png") });
     const a = await new AxeBuilder({ page: p }).analyze();
     expect.soft(a.violations.map((v) => [v.id, v.nodes[0].target])).toEqual([]);
   }

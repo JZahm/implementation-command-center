@@ -18,6 +18,8 @@ npm test
 npm run build
 npx playwright install firefox webkit
 npm run demo
+# Run the same web scenarios on the published release in isolated contexts
+ICC_LIVE=1 npm run demo
 ```
 
 Browser checks also require installed Google Chrome. Playwright serves the production build on localhost port 4187. For manual review use `npm run preview`. Build outputs are a relative-path static site in `dist/` and a standalone `Command-Center.html`. Prefer HTTP for persistence because local file storage varies by browser. GitHub Pages serves main from docs. After tests and build, replace docs with the contents of dist and include .nojekyll before committing.
@@ -43,7 +45,7 @@ Reset the demo and confirm. On December 18, 2026, five active projects include *
 ## Architecture and trade-offs
 
 - **React and TypeScript** render the same validated store across portfolio, project and history views. Vite packages assets locally. The inline build reuses the Data Validation Studio packaging approach. No API keys or remote fonts are needed.
-- **model.ts and fixture.ts** define stable IDs and deterministic nested records. A project owns ordered milestones, tasks and issues. Nesting sets project membership. Empty resolution means open. The fixed owner directory has four fictional roles. ISO dates represent New York business days. String comparisons and local noon calendar arithmetic avoid parsing dates as UTC instants. The scenario clock is independent of the audit timestamp.
+- **model.ts and fixture.ts** define stable IDs and deterministic nested records. A project owns ordered milestones, tasks and issues. Nesting sets project membership. Empty resolution means open. The fixed owner directory has four fictional roles. ISO dates represent New York business days. ISO comparisons and explicit Gregorian calendar arithmetic preserve the same dates in every device time zone. The scenario clock is independent of the audit timestamp.
 - **domain.ts** derives progress, phase, readiness, queue and risk from current facts. A required task blocked at its own or its milestone deadline, or directly affected by a high issue, takes precedence over deadline risk. Overdue required work, unfinished required work inside the launch window and missed launches trigger risk. Otherwise assessed projects are on track. Without required tasks, a missed launch still triggers risk. Readiness requires required work, all of it finished, and no high issue anywhere. An optional high issue can therefore prevent readiness independently of health.
 - **Graph integrity** uses depth-first traversal with visiting and visited sets. Each edge points to a prerequisite within the project. Missing references, cycles and invalid completions fail validation. Reopen completed downstream tasks first. Rejected prerequisite reopenings are logged without changing work. A completed task starts a fresh follow-up episode when reopened. Sequence three carries the sole escalation flag for that episode.
 - **editor.tsx and storage.ts** stage edits on a copy, validate the whole graph and save a schema-v1 snapshot under icc.demo before rendering the change. Invalid snapshots expose recovery. Reset replaces only that key. Limits are 50 projects and 100 tasks per project. Full validation and linear history scans suit a small demo. Browser quota and concurrent tabs limit this design. Use one tab. Storage is unencrypted and editable by the browser user.
